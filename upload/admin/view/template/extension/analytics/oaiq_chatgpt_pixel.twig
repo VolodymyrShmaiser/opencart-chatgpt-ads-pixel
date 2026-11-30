@@ -1,0 +1,63 @@
+{{ header }}{{ column_left }}
+<div id="content">
+  <div class="page-header"><div class="container-fluid">
+    <div class="pull-right">
+      <button type="submit" form="form-oaiq" class="btn btn-primary" title="{{ button_save }}"><i class="fa fa-save"></i></button>
+      <a href="{{ cancel }}" class="btn btn-default" title="{{ button_cancel }}"><i class="fa fa-reply"></i></a>
+    </div>
+    <h1>{{ heading_title }}</h1>
+    <ul class="breadcrumb">{% for b in breadcrumbs %}<li><a href="{{ b.href }}">{{ b.text }}</a></li>{% endfor %}</ul>
+  </div></div>
+  <div class="container-fluid">
+    {% if error_warning %}<div class="alert alert-danger"><i class="fa fa-exclamation-circle"></i> {{ error_warning|e }}</div>{% endif %}
+    {% if success %}<div class="alert alert-success"><i class="fa fa-check-circle"></i> {{ success|e }}</div>{% endif %}
+    <div class="panel panel-default">
+      <div class="panel-heading"><h3 class="panel-title"><i class="fa fa-pencil"></i> {{ text_edit }}</h3></div>
+      <div class="panel-body">
+        <form action="{{ action }}" method="post" id="form-oaiq" class="form-horizontal">
+          <div class="alert alert-info">The extension adds the pixel to every page itself. If you pasted the pixel code into your theme by hand, remove it, or events will be counted twice.</div>
+
+          <div class="form-group"><label class="col-sm-3 control-label">Status</label><div class="col-sm-9">
+            <select name="{{ P }}status" class="form-control"><option value="1"{% if status %} selected{% endif %}>{{ text_enabled }}</option><option value="0"{% if not status %} selected{% endif %}>{{ text_disabled }}</option></select>
+          </div></div>
+          <div class="form-group required"><label class="col-sm-3 control-label">Pixel ID</label><div class="col-sm-9">
+            <input name="{{ P }}pixel_id" class="form-control" value="{{ pixel_id|e }}">
+            <p class="help-block">Ads Manager → Conversions → Data source.</p>
+          </div></div>
+
+          <legend>Events</legend>
+          <p class="help-block col-sm-offset-3 col-sm-9">Sent automatically: <code>contents_viewed</code> (product page), <code>items_added</code> (add to cart), <code>checkout_started</code> (checkout page), <code>order_created</code> (order success page, with <code>event_id = order_ID</code>). Amounts use the visitor's currency, taxes follow your store settings.</p>
+
+          <legend>Customer data</legend>
+          <div class="form-group"><label class="col-sm-3 control-label">Send hashed customer data</label><div class="col-sm-9">
+            <select name="{{ P }}user_data" class="form-control"><option value="1"{% if user_data %} selected{% endif %}>Yes</option><option value="0"{% if not user_data %} selected{% endif %}>No</option></select>
+            <p class="help-block">Email, phone, customer ID and name are normalized and SHA-256 hashed before sending, as OpenAI requires. Country, city and postcode go as plain text. Improves conversion matching.</p>
+          </div></div>
+          <div class="form-group"><label class="col-sm-3 control-label">Phone calling code</label><div class="col-sm-9">
+            <input name="{{ P }}phone_prefix" class="form-control" value="{{ phone_prefix|e }}" placeholder="e.g. 380, 48, 49">
+            <p class="help-block">Used for local numbers starting with 0: <code>0671234567</code> becomes <code>380671234567</code>. Leave empty if customers enter international numbers.</p>
+          </div></div>
+          <div class="form-group"><label class="col-sm-3 control-label">Wait for cookie consent</label><div class="col-sm-9">
+            <select name="{{ P }}consent" class="form-control"><option value="0"{% if not consent %} selected{% endif %}>No</option><option value="1"{% if consent %} selected{% endif %}>Yes</option></select>
+            <p class="help-block">If Yes, the pixel starts with tracking off. Your cookie banner must call <code>oaiq("consent", true)</code> when the visitor agrees.</p>
+          </div></div>
+
+          <legend>Conversions API (server events)</legend>
+          <div class="form-group"><label class="col-sm-3 control-label">Send orders from the server</label><div class="col-sm-9">
+            <select name="{{ P }}capi_status" class="form-control"><option value="0"{% if not capi_status %} selected{% endif %}>{{ text_disabled }}</option><option value="1"{% if capi_status %} selected{% endif %}>{{ text_enabled }}</option></select>
+            <p class="help-block">Sends <code>order_created</code> when an order gets its first status, with the same ID as the pixel, so it is counted once. Works when ad blockers stop the pixel. The ad click (<code>__oppref</code> cookie) is saved with the order.</p>
+          </div></div>
+          <div class="form-group"><label class="col-sm-3 control-label">Conversions API key</label><div class="col-sm-9">
+            <input type="password" autocomplete="off" name="{{ P }}capi_key" class="form-control" value="" placeholder="{{ capi_key_set ? 'saved, leave empty to keep' : '' }}">
+            <p class="help-block">Ads Manager → Conversions → key icon. This is not the Ads API key.</p>
+          </div></div>
+          <div class="form-group"><label class="col-sm-3 control-label">Log every request</label><div class="col-sm-9">
+            <select name="{{ P }}log" class="form-control"><option value="0"{% if not log %} selected{% endif %}>No (errors only)</option><option value="1"{% if log %} selected{% endif %}>Yes</option></select>
+            <p class="help-block">system/storage/logs/oaiq_chatgpt_pixel.log</p>
+          </div></div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{{ footer }}

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<modification>
+    <name>ChatGPT Ads Pixel</name>
+    <code>oaiq_chatgpt_pixel</code>
+    <version>1.0.0</version>
+    <author>VolodymyrShmaiser</author>
+    <link>https://github.com/VolodymyrShmaiser/opencart-chatgpt-ads-pixel</link>
+
+    <!-- SEO Pro redirects product URLs to their SEO form and keeps only whitelisted query
+         parameters. Add the ChatGPT Ads click id (oppref) so the pixel can read it.
+         Skipped silently when SEO Pro is not installed. -->
+    <file path="catalog/controller/startup/seo_pro.php" error="skip">
+        <operation error="skip">
+            <search><![CDATA['gclid', 'utm_source',]]></search>
+            <add position="replace"><![CDATA['oppref', 'gclid', 'utm_source',]]></add>
+        </operation>
+    </file>
+</modification>
