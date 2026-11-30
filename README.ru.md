@@ -1,5 +1,7 @@
 # ChatGPT Ads Pixel для OpenCart 3
 
+> **Beta.** Эта версия ещё не проверена на рабочем магазине. Сначала поставьте её на тестовую копию сайта, о проблемах пишите в [Issues](../../issues).
+
 Расширение для OpenCart 3.0.x, которое настраивает [отслеживание конверсий ChatGPT Ads](https://developers.openai.com/ads/measurement-pixel). Оно ставит пиксель OpenAI, отправляет события магазина с реальными ценами и хэшированными данными покупателя и, по желанию, дублирует заказы с сервера через [Conversions API](https://developers.openai.com/ads/conversions-api). Правка темы не нужна.
 
 Второй модуль: [ChatGPT Ads Product Feed](https://github.com/VolodymyrShmaiser/opencart-chatgpt-ads-feed).

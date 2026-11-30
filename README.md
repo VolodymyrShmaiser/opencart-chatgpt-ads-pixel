@@ -1,5 +1,7 @@
 # ChatGPT Ads Pixel for OpenCart 3
 
+> **Beta.** This version has not been tested on a live store yet. Try it on a staging copy first and report problems in [Issues](../../issues).
+
 An OpenCart 3.0.x extension for [ChatGPT Ads conversion tracking](https://developers.openai.com/ads/measurement-pixel). It adds the OpenAI Measurement Pixel, sends ecommerce events with real prices, adds hashed customer data, and can send orders from the server through the [Conversions API](https://developers.openai.com/ads/conversions-api). No theme edits are needed.
 
 Companion extension: [ChatGPT Ads Product Feed](https://github.com/VolodymyrShmaiser/opencart-chatgpt-ads-feed).

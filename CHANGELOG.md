@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. The project uses [Semantic Versioning](https://semver.org/).
 
-## [1.0.0] - 2026-11-30
+## [1.0.0-beta.1] - 2026-11-30
 
 ### Added
 - OpenAI Measurement Pixel on every page, added as an OpenCart Analytics extension.
