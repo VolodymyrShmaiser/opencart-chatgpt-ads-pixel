@@ -47,6 +47,12 @@ To update, upload the new zip, refresh modifications and click **Save** once on 
 
 Personal data never leaves the store in plain text. Email, phone, name and customer ID are hashed before they are sent. Enable **Wait for cookie consent** if your visitors must opt in, for example under GDPR.
 
+## Author and services
+
+Made by [Site-Promo](https://site-promo.com/), a web studio. We build and maintain online stores on OpenCart and other platforms, set up ChatGPT Ads, Google Ads and analytics, and do custom extension development.
+
+Need a website built, maintained or improved? Contact us at **[site-promo.com](https://site-promo.com/)**.
+
 ## License
 
 [GPL-3.0](LICENSE)
