@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. The project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- The hpmodel module (product variants) rewrote the address bar on load and dropped `?oppref=` before the pixel could read it. The current query string is now kept.
+
 ## [1.0.0-beta.1] - 2026-11-30
 
 ### Added
