@@ -20,7 +20,9 @@ Companion extension: [ChatGPT Ads Product Feed](https://github.com/VolodymyrShma
 - **Phone normalization** with a configurable calling code. For example, with code 380 the number `0671234567` becomes `380671234567`.
 - **Cookie consent mode.** The pixel starts with tracking off and your cookie banner calls `oaiq("consent", true)`.
 - **Conversions API (optional).** A confirmed order is sent from the server when it gets its first status. The ad click (`__oppref`), `__obref`, IP and user agent of the buyer's browser are stored with the order and sent too. The order uses the same ID as the pixel event, so it is counted once.
-- **SEO Pro fix.** SEO Pro redirects product URLs and drops unknown query parameters, including the ChatGPT click ID `?oppref=`. An OCMOD operation adds `oppref` to its whitelist. If SEO Pro is not installed, the operation is skipped.
+- **Keeps the ChatGPT click ID (`?oppref=`) on any store setup.** Two universal safeguards, not tied to specific extensions:
+  - **Server redirects** (SEO URL extensions such as SEO Pro, language and HTTPS redirects) all go through OpenCart's `Response::redirect()`. An OCMOD patch adds `oppref` back if the target URL lost it.
+  - **Address rewrites in the browser.** Some themes and modules (variant switchers, filters) call `history.replaceState`/`pushState` before the async pixel loads. A small inline script in `<head>` keeps `oppref` in the rewritten address.
 
 ## Requirements
 

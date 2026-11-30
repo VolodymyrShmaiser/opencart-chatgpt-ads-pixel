@@ -2,25 +2,26 @@
 <modification>
     <name>ChatGPT Ads Pixel</name>
     <code>oaiq_chatgpt_pixel</code>
-    <version>1.0.0-beta.1</version>
+    <version>1.0.0-beta.2</version>
     <author>VolodymyrShmaiser</author>
     <link>https://github.com/VolodymyrShmaiser/opencart-chatgpt-ads-pixel</link>
 
-    <!-- SEO Pro redirects product URLs to their SEO form and keeps only whitelisted query
-         parameters. Add the ChatGPT Ads click id (oppref) so the pixel can read it.
-         Skipped silently when SEO Pro is not installed. -->
-    <file path="catalog/controller/startup/seo_pro.php" error="skip">
-        <operation error="skip">
-            <search><![CDATA['gclid', 'utm_source',]]></search>
-            <add position="replace"><![CDATA['oppref', 'gclid', 'utm_source',]]></add>
+    <!-- Keep the ChatGPT Ads click id (?oppref=) through server redirects.
+         SEO modules (SEO Pro and others), language and HTTPS redirects all go through
+         Response::redirect(); if the landing URL had oppref and the target lost it, add it back. -->
+    <file path="system/library/response.php">
+        <operation>
+            <search><![CDATA[public function redirect($url, $status = 302) {]]></search>
+            <add position="after"><![CDATA[
+		// oaiq_chatgpt_pixel: keep the ChatGPT Ads click id (oppref) through redirects
+		if (isset($_GET['oppref']) && is_string($_GET['oppref']) && $_GET['oppref'] !== '' && strlen($_GET['oppref']) <= 512 && strpos($url, 'oppref=') === false) {
+			$oaiq_hash = '';
+			if (($oaiq_pos = strpos($url, '#')) !== false) {
+				$oaiq_hash = substr($url, $oaiq_pos);
+				$url = substr($url, 0, $oaiq_pos);
+			}
+			$url .= (strpos($url, '?') === false ? '?' : '&') . 'oppref=' . rawurlencode($_GET['oppref']) . $oaiq_hash;
+		}]]></add>
         </operation>
-    </file>
-    <!-- hpmodel (product variants) rewrites the address bar on load with history.replaceState
-         and drops ?oppref= before the async pixel can read it. Keep the current query string. -->
-        <file path="catalog/view/theme/*/template/extension/module/hpmodel/hpmodel.twig" error="skip">
-      <operation error="skip">
-        <search><![CDATA[function hpm_set_url(u){try{history.replaceState(null,null,u);}catch(e){}}]]></search>
-        <add position="replace"><![CDATA[function hpm_set_url(u){try{if(location.search&&u.indexOf('?')<0){u+=location.search;}history.replaceState(null,null,u);}catch(e){}}]]></add>
-      </operation>
     </file>
 </modification>

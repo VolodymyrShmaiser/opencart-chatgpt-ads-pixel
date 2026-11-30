@@ -61,7 +61,11 @@ class ControllerExtensionAnalyticsOaiqChatgptPixel extends Controller {
 			}
 		}
 
-		$js = '!function(w,d,s,u){if(w.oaiq)return;var q=function(){q.q.push(arguments)};q.q=[];w.oaiq=q;var j=d.createElement(s);j.async=1;j.src=u;var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(j,f)}(window,document,"script",' . $json(self::SDK) . ');';
+		// Runs synchronously in <head>, before theme scripts: if the landing URL carries the ChatGPT Ads
+		// click id, keep it when any script rewrites the address with history.replaceState/pushState
+		// (variant switchers, filters, SEO helpers), so the async pixel can still read it.
+		$js = '(function(){var m=/[?&]oppref=([^&#]*)/.exec(location.search);if(!m||!window.history){return;}var v=m[1];["replaceState","pushState"].forEach(function(f){var o=history[f];if(typeof o!=="function"){return;}history[f]=function(s,t,u){if(arguments.length>2&&u!=null){try{var a=document.createElement("a");a.href=String(u);if(a.host===location.host&&!/[?&]oppref=/.test(a.search)){a.search=(a.search?a.search+"&":"?")+"oppref="+v;u=a.href;}}catch(e){}return o.call(this,s,t,u);}return o.apply(this,arguments);};});})();';
+		$js .= '!function(w,d,s,u){if(w.oaiq)return;var q=function(){q.q.push(arguments)};q.q=[];w.oaiq=q;var j=d.createElement(s);j.async=1;j.src=u;var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(j,f)}(window,document,"script",' . $json(self::SDK) . ');';
 		if ($m->cfg('consent')) {
 			// Wait for the cookie banner: call oaiq("consent", true) when the visitor agrees.
 			$js .= 'oaiq("consent",false);';
