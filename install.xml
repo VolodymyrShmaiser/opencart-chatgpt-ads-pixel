@@ -15,4 +15,12 @@
             <add position="replace"><![CDATA['oppref', 'gclid', 'utm_source',]]></add>
         </operation>
     </file>
+    <!-- hpmodel (product variants) rewrites the address bar on load with history.replaceState
+         and drops ?oppref= before the async pixel can read it. Keep the current query string. -->
+        <file path="catalog/view/theme/*/template/extension/module/hpmodel/hpmodel.twig" error="skip">
+      <operation error="skip">
+        <search><![CDATA[function hpm_set_url(u){try{history.replaceState(null,null,u);}catch(e){}}]]></search>
+        <add position="replace"><![CDATA[function hpm_set_url(u){try{if(location.search&&u.indexOf('?')<0){u+=location.search;}history.replaceState(null,null,u);}catch(e){}}]]></add>
+      </operation>
+    </file>
 </modification>
