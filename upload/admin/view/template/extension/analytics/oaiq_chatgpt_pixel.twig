@@ -31,7 +31,7 @@
           <legend>Customer data</legend>
           <div class="form-group"><label class="col-sm-3 control-label">Send hashed customer data</label><div class="col-sm-9">
             <select name="{{ P }}user_data" class="form-control"><option value="1"{% if user_data %} selected{% endif %}>Yes</option><option value="0"{% if not user_data %} selected{% endif %}>No</option></select>
-            <p class="help-block">Email, phone, customer ID and name are normalized and SHA-256 hashed before sending, as OpenAI requires. Country, city and postcode go as plain text. Improves conversion matching.</p>
+            <p class="help-block">Email, phone, customer ID and name are normalized and SHA-256 hashed before sending, as OpenAI requires. Country, city and postcode go as plain text. Improves conversion matching. If No, server events are sent without customer data, IP address and user agent too.</p>
           </div></div>
           <div class="form-group"><label class="col-sm-3 control-label">Phone calling code</label><div class="col-sm-9">
             <input name="{{ P }}phone_prefix" class="form-control" value="{{ phone_prefix|e }}" placeholder="e.g. 380, 48, 49">
@@ -39,13 +39,13 @@
           </div></div>
           <div class="form-group"><label class="col-sm-3 control-label">Wait for cookie consent</label><div class="col-sm-9">
             <select name="{{ P }}consent" class="form-control"><option value="0"{% if not consent %} selected{% endif %}>No</option><option value="1"{% if consent %} selected{% endif %}>Yes</option></select>
-            <p class="help-block">If Yes, the pixel starts with tracking off. Your cookie banner must call <code>oaiq("consent", true)</code> when the visitor agrees.</p>
+            <p class="help-block">If Yes, the pixel starts with tracking off. Your cookie banner must call <code>oaiq("consent", true)</code> when the visitor agrees. The server then sends only orders of visitors who have the pixel cookies, i.e. who agreed.</p>
           </div></div>
 
           <legend>Conversions API (server events)</legend>
           <div class="form-group"><label class="col-sm-3 control-label">Send orders from the server</label><div class="col-sm-9">
             <select name="{{ P }}capi_status" class="form-control"><option value="0"{% if not capi_status %} selected{% endif %}>{{ text_disabled }}</option><option value="1"{% if capi_status %} selected{% endif %}>{{ text_enabled }}</option></select>
-            <p class="help-block">Sends <code>order_created</code> when an order gets its first status, with the same ID as the pixel, so it is counted once. Works when ad blockers stop the pixel. The ad click (<code>__oppref</code> cookie) is saved with the order.</p>
+            <p class="help-block">Sends <code>order_created</code> when an order gets a processing or complete status (System → Settings → Option), with the same ID as the pixel, so it is counted once. Works when ad blockers stop the pixel. The ad click (<code>__oppref</code> cookie) is saved with the order.</p>
           </div></div>
           <div class="form-group"><label class="col-sm-3 control-label">Conversions API key</label><div class="col-sm-9">
             <input type="password" autocomplete="off" name="{{ P }}capi_key" class="form-control" value="" placeholder="{{ capi_key_set ? 'saved, leave empty to keep' : '' }}">

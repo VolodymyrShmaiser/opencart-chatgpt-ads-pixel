@@ -2,7 +2,7 @@
 <modification>
     <name>ChatGPT Ads Pixel</name>
     <code>oaiq_chatgpt_pixel</code>
-    <version>1.0.0-beta.2</version>
+    <version>1.0.0-beta.3</version>
     <author>VolodymyrShmaiser</author>
     <link>https://github.com/VolodymyrShmaiser/opencart-chatgpt-ads-pixel</link>
 
@@ -20,8 +20,30 @@
 				$oaiq_hash = substr($url, $oaiq_pos);
 				$url = substr($url, 0, $oaiq_pos);
 			}
-			$url .= (strpos($url, '?') === false ? '?' : '&') . 'oppref=' . rawurlencode($_GET['oppref']) . $oaiq_hash;
+			$oaiq_new = $url . (strpos($url, '?') === false ? '?' : '&') . 'oppref=' . rawurlencode($_GET['oppref']);
+			// Never redirect to the address that is being requested right now: a SEO module that strips
+			// unknown parameters would strip oppref again, and the browser would loop forever.
+			$oaiq_to = parse_url(str_replace('&amp;', '&', $oaiq_new));
+			$oaiq_https = (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) != 'off')
+				|| (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443)
+				|| (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && stripos($_SERVER['HTTP_X_FORWARDED_PROTO'], 'https') === 0)
+				|| (isset($_SERVER['HTTP_CF_VISITOR']) && strpos($_SERVER['HTTP_CF_VISITOR'], 'https') !== false);
+			$oaiq_host = isset($_SERVER['HTTP_HOST']) ? preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST']) : '';
+			$oaiq_uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
+			$oaiq_same = is_array($oaiq_to)
+				&& (!isset($oaiq_to['host']) || strcasecmp($oaiq_to['host'], $oaiq_host) == 0)
+				&& (!isset($oaiq_to['scheme']) || (strtolower($oaiq_to['scheme']) == 'https') == $oaiq_https)
+				&& rawurldecode((isset($oaiq_to['path']) ? $oaiq_to['path'] : '/') . '?' . $oaiq_to['query']) === rawurldecode($oaiq_uri);
+			$url = ($oaiq_same ? $url : $oaiq_new) . $oaiq_hash;
 		}]]></add>
+        </operation>
+    </file>
+
+    <!-- SEO Pro: let oppref through as a known parameter, so it does not redirect because of it. -->
+    <file path="catalog/controller/startup/seo_pro.php" error="skip">
+        <operation error="skip">
+            <search><![CDATA['gclid', 'utm_source',]]></search>
+            <add position="replace"><![CDATA['oppref', 'gclid', 'utm_source',]]></add>
         </operation>
     </file>
 </modification>

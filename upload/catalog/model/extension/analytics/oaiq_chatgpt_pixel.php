@@ -17,18 +17,45 @@ class ModelExtensionAnalyticsOaiqChatgptPixel extends Model {
 	/** Amount in the shop's default currency → integer minor units of $currency. */
 	public function minor($amount, $currency, $value = '') {
 		$converted = (float)$this->currency->format($amount, $currency, $value, false);
-		$decimals = (int)$this->currency->getDecimalPlace($currency);
 
-		return (int)round($converted * pow(10, $decimals));
+		return (int)round($converted * pow(10, $this->minorDigits($currency)));
 	}
 
-	public function productPrice($product_id) {
+	/** ISO 4217 minor unit digits. The shop's "decimal places" only control how prices are displayed. */
+	private function minorDigits($currency) {
+		if (in_array($currency, array('BIF', 'CLP', 'DJF', 'GNF', 'ISK', 'JPY', 'KMF', 'KRW', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'), true)) {
+			return 0;
+		}
+
+		return in_array($currency, array('BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND'), true) ? 3 : 2;
+	}
+
+	/** Price change of the chosen options: product_option_id => value id, or a list of ids for checkboxes. */
+	private function optionsPrice($product_id, array $options) {
+		$sum = 0.0;
+		foreach ($options as $product_option_id => $value) {
+			$ids = array_filter(array_map('intval', is_array($value) ? $value : array($value)));
+			if (!$ids) {
+				continue;
+			}
+			$q = $this->db->query("SELECT price, price_prefix FROM `" . DB_PREFIX . "product_option_value` WHERE product_id = '" . (int)$product_id . "'
+				AND product_option_id = '" . (int)$product_option_id . "' AND product_option_value_id IN (" . implode(',', $ids) . ")");
+			foreach ($q->rows as $r) {
+				$sum += $r['price_prefix'] == '-' ? -(float)$r['price'] : (float)$r['price'];
+			}
+		}
+
+		return $sum;
+	}
+
+	public function productPrice($product_id, array $options = array()) {
 		$this->load->model('catalog/product');
 		$p = $this->model_catalog_product->getProduct($product_id);
 		if (!$p) {
 			return null;
 		}
 		$price = ($p['special'] !== null && (float)$p['special'] > 0) ? $p['special'] : $p['price'];
+		$price = (float)$price + $this->optionsPrice($product_id, $options);
 
 		return array(
 			'name'  => html_entity_decode($p['name'], ENT_QUOTES, 'UTF-8'),
@@ -54,8 +81,8 @@ class ModelExtensionAnalyticsOaiqChatgptPixel extends Model {
 	}
 
 	/** items_added after a successful cart/add. */
-	public function cartAddEvent($product_id, $quantity) {
-		$p = $this->productPrice($product_id);
+	public function cartAddEvent($product_id, $quantity, array $options = array()) {
+		$p = $this->productPrice($product_id, $options);
 		if (!$p) {
 			return null;
 		}
@@ -184,6 +211,36 @@ class ModelExtensionAnalyticsOaiqChatgptPixel extends Model {
 
 	/* ---------- Conversions API ---------- */
 
+	/**
+	 * In consent mode the server may send an order only if the visitor agreed. The pixel keeps its
+	 * __oppref/__obref cookies only with consent (oaiq("consent", false) removes them), so without
+	 * either of them there is no consent.
+	 */
+	public function hasConsent($oppref, $obref) {
+		return !$this->cfg('consent') || (string)$oppref !== '' || (string)$obref !== '';
+	}
+
+	/** Statuses OpenCart itself treats as a real order (System → Settings → Option). */
+	private function orderStatuses() {
+		return array_filter(array_map('intval', array_merge((array)$this->config->get('config_processing_status'), (array)$this->config->get('config_complete_status'))));
+	}
+
+	/** Sends again a few recent orders whose request failed. */
+	public function retryUnsent($except_id) {
+		$statuses = $this->orderStatuses();
+		if (!$statuses) {
+			return;
+		}
+		$q = $this->db->query("SELECT c.order_id FROM `" . DB_PREFIX . "oaiq_chatgpt_pixel_order` c
+			INNER JOIN `" . DB_PREFIX . "order` o ON (o.order_id = c.order_id)
+			WHERE c.sent = 0 AND c.order_id <> '" . (int)$except_id . "' AND c.date_added > DATE_SUB(NOW(), INTERVAL 6 DAY)
+				AND o.store_id = '" . (int)$this->config->get('config_store_id') . "' AND o.order_status_id IN (" . implode(',', $statuses) . ")
+			ORDER BY c.order_id DESC LIMIT 3");
+		foreach ($q->rows as $r) {
+			$this->sendOrder((int)$r['order_id']);
+		}
+	}
+
 	/** Sends order_created for a confirmed order once. Same id as the pixel's event_id → deduplicated. */
 	public function sendOrder($order_id) {
 		$key = (string)$this->cfg('capi_key');
@@ -196,14 +253,19 @@ class ModelExtensionAnalyticsOaiqChatgptPixel extends Model {
 		if ($click && $click['sent']) {
 			return;
 		}
-
-		$this->load->model('checkout/order');
-		$order = $this->model_checkout_order->getOrder($order_id);
-		if (!$order || !$order['order_status_id']) {
+		if (!$this->hasConsent($click ? $click['oppref'] : '', $click ? $click['obref'] : '')) {
 			return;
 		}
 
-		$u = $this->pixelUser($this->orderUserSource($order));
+		$this->load->model('checkout/order');
+		$order = $this->model_checkout_order->getOrder($order_id);
+		// Failed, denied or canceled payments also set a status, but they are not conversions.
+		if (!$order || !in_array((int)$order['order_status_id'], $this->orderStatuses(), true)) {
+			return;
+		}
+
+		$with_user = (bool)$this->cfg('user_data', 1);
+		$u = $with_user ? $this->pixelUser($this->orderUserSource($order)) : array();
 		$user = array();
 		$map = array('email_sha256' => 'emails_sha256', 'phone_number_sha256' => 'phone_numbers_sha256', 'external_id_sha256' => 'external_ids_sha256',
 			'first_name_sha256' => 'first_names_sha256', 'last_name_sha256' => 'last_names_sha256', 'country' => 'countries', 'city' => 'cities', 'postal_code' => 'postal_codes');
@@ -214,10 +276,10 @@ class ModelExtensionAnalyticsOaiqChatgptPixel extends Model {
 		}
 		$ip = $click ? $click['ip'] : $order['ip'];
 		$ua = $click ? $click['user_agent'] : $order['user_agent'];
-		if ($ip) {
+		if ($with_user && $ip) {
 			$user['ip_address'] = $ip;
 		}
-		if ($ua) {
+		if ($with_user && $ua) {
 			$user['user_agent'] = $ua;
 		}
 		if ($click && $click['obref'] !== '') {
@@ -250,8 +312,8 @@ class ModelExtensionAnalyticsOaiqChatgptPixel extends Model {
 			CURLOPT_POSTFIELDS     => $body,
 			CURLOPT_HTTPHEADER     => array('Authorization: Bearer ' . $key, 'Content-Type: application/json'),
 			CURLOPT_RETURNTRANSFER => true,
-			CURLOPT_TIMEOUT        => 8,
-			CURLOPT_CONNECTTIMEOUT => 4,
+			CURLOPT_TIMEOUT        => 5,
+			CURLOPT_CONNECTTIMEOUT => 2,
 		));
 		$resp = curl_exec($ch);
 		$code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);

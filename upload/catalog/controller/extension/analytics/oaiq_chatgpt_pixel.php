@@ -7,6 +7,9 @@
 class ControllerExtensionAnalyticsOaiqChatgptPixel extends Controller {
 	const SDK = 'https://bzrcdn.openai.com/sdk/oaiq.min.js';
 
+	/** Orders to send to the Conversions API at the end of this request. */
+	private static $queue = array();
+
 	public function index($status = null) {
 		$this->load->model('extension/analytics/oaiq_chatgpt_pixel');
 		$m = $this->model_extension_analytics_oaiq_chatgpt_pixel;
@@ -98,7 +101,8 @@ class ControllerExtensionAnalyticsOaiqChatgptPixel extends Controller {
 			return;
 		}
 		$qty = isset($this->request->post['quantity']) ? (int)$this->request->post['quantity'] : 1;
-		$event = $this->model_extension_analytics_oaiq_chatgpt_pixel->cartAddEvent((int)$this->request->post['product_id'], $qty);
+		$options = isset($this->request->post['option']) && is_array($this->request->post['option']) ? $this->request->post['option'] : array();
+		$event = $this->model_extension_analytics_oaiq_chatgpt_pixel->cartAddEvent((int)$this->request->post['product_id'], $qty, $options);
 		if ($event) {
 			$json['oaiq_event'] = $event;
 			$this->response->setOutput(json_encode($json));
@@ -114,9 +118,14 @@ class ControllerExtensionAnalyticsOaiqChatgptPixel extends Controller {
 		}
 		$c = $this->request->cookie;
 		$s = $this->request->server;
+		$oppref = isset($c['__oppref']) ? (string)$c['__oppref'] : '';
+		$obref = isset($c['__obref']) ? (string)$c['__obref'] : '';
+		if (!$m->hasConsent($oppref, $obref)) {
+			return; // no consent: store nothing about the visitor, and sendOrder() will skip the order
+		}
 		$m->saveOrderClick((int)$output, array(
-			'oppref'     => isset($c['__oppref']) ? (string)$c['__oppref'] : '',
-			'obref'      => isset($c['__obref']) ? (string)$c['__obref'] : '',
+			'oppref'     => $oppref,
+			'obref'      => $obref,
 			'ip'         => isset($s['HTTP_CF_CONNECTING_IP']) ? (string)$s['HTTP_CF_CONNECTING_IP'] : (isset($s['REMOTE_ADDR']) ? (string)$s['REMOTE_ADDR'] : ''),
 			'user_agent' => isset($s['HTTP_USER_AGENT']) ? (string)$s['HTTP_USER_AGENT'] : '',
 			'source_url' => isset($s['HTTP_REFERER']) ? (string)$s['HTTP_REFERER'] : '',
@@ -130,8 +139,28 @@ class ControllerExtensionAnalyticsOaiqChatgptPixel extends Controller {
 		}
 		$this->load->model('extension/analytics/oaiq_chatgpt_pixel');
 		$m = $this->model_extension_analytics_oaiq_chatgpt_pixel;
-		if ($m->cfg('status') && $m->cfg('capi_status')) {
-			$m->sendOrder((int)$args[0]);
+		if (!$m->cfg('status') || !$m->cfg('capi_status')) {
+			return;
 		}
+
+		// Send after the page is delivered, so a slow API never holds up the checkout.
+		if (!self::$queue) {
+			register_shutdown_function(function () use ($m) {
+				$finished = false;
+				if (function_exists('fastcgi_finish_request')) {
+					$finished = fastcgi_finish_request();
+				} elseif (function_exists('litespeed_finish_request')) {
+					$finished = litespeed_finish_request();
+				}
+				ignore_user_abort(true);
+				foreach (self::$queue as $order_id) {
+					$m->sendOrder($order_id);
+				}
+				if ($finished) {
+					$m->retryUnsent($order_id);
+				}
+			});
+		}
+		self::$queue[(int)$args[0]] = (int)$args[0];
 	}
 }
